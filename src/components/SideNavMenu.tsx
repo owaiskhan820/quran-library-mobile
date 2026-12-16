@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { useState, useCallback } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ export default function SideNavMenu({
   chapters,
   juzs,
 }: SideNavMenuProps) {
+  useBackClose(isOpen, onClose);
   const { user, signOutUser } = useAuth();
 
   const params = useParams();

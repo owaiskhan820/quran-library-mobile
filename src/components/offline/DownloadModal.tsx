@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { useEffect, useMemo, useState } from "react";
 import { X, Download, Check } from "lucide-react";
 import { useAudioContext } from "@/context/AudioContext";
@@ -40,6 +41,7 @@ export default function DownloadModal({
   initialAyah = 1,
   initialPageNo = 1,
 }: DownloadModalProps) {
+  useBackClose(isOpen, onClose);
   const { reciters, reciterId: defaultReciterId } = useAudioContext();
 
   const [tab, setTab] = useState<Tab>(initialTab);

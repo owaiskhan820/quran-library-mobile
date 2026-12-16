@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { Play, BookOpen, Download } from "lucide-react";
 
 interface AyahActionPopupProps {
@@ -23,6 +24,7 @@ export default function AyahActionPopup({
   position,
   shift = 0,
 }: AyahActionPopupProps) {
+  useBackClose(isOpen, onClose);
   const isUrdu = language === "ur";
   const isTop = position === "top";
 
