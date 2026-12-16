@@ -8,6 +8,7 @@ import { useAudioContext, useAudioState, useAudioActions } from "@/context/Audio
 import { openDownloadModal } from "@/components/offline/DownloadModalHost";
 import type { MushafLine, MushafWord } from "@/types/mushaf";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { hapticLight, hapticSelection, hapticWarning } from "@/lib/haptics";
 import MushafSkeleton from "@/components/MushafSkeleton";
 import { getJuzForPage } from "@/utils/juz";
 import { getSurahNameArabic, getSurahForPage } from "@/utils/surah";
@@ -323,6 +324,7 @@ const WordGlyphComponent = function WordGlyph({
 
   const handleTap = (e: React.MouseEvent | React.TouchEvent) => {
     e.stopPropagation();
+    hapticSelection();
     if (word.isStopSign) {
       onAction(word, lineIdx, 'stopSign');
     } else {
@@ -390,6 +392,14 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
 
   const { requestedPage, rightPage, leftPage, rightLines, leftLines } = activeSpread;
 
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const [isFetching, setIsFetching] = useState(false);
   const [pendingDirection, setPendingDirection] = useState<'next' | 'prev' | null>(null);
   const [boundaryFlash, setBoundaryFlash] = useState<'start' | 'end' | null>(null);
@@ -545,10 +555,12 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   const navigateToPage = useCallback((pageTarget: number) => {
     if (isTransitioningRef.current) return;  // hard lock
     if (pageTarget > 604 || pageTarget < 1) {
+      hapticWarning();
       setBoundaryFlash(pageTarget > 604 ? 'end' : 'start');
       setTimeout(() => setBoundaryFlash(null), 400);
       return;
     }
+    hapticLight();
     setPendingDirection(pageTarget > stateRef.current.requestedPage ? 'next' : 'prev');
     router.replace(`/read?p=${pageTarget}`, { scroll: false });
     fetchPageData(pageTarget);
@@ -732,7 +744,7 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
               >
                   <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-[1px] -translate-x-1/2 bg-divider/50 shadow-[0_0_20px_10px_rgba(var(--primary-rgb),0.08)] lg:block z-20" />
 
-                  {pages.map((page, index) => (
+                  {pages.filter(page => isDesktop || page.pageNumber === spread.requestedPage).map((page, index) => (
                     <article
                       key={`page-slot-${index}`}
                       style={{ backfaceVisibility: "hidden", transformStyle: "preserve-3d" }}
