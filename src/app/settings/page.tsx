@@ -406,7 +406,7 @@ export default function SettingsPage() {
             <div className="w-full">
               
               {/* White Menu Card Container */}
-              <div className="bg-white rounded-[2rem] p-6 shadow-2xl border border-gray-150 flex flex-col divide-y divide-gray-100">
+              <div className="bg-white rounded-3xl p-6 shadow-2xl border border-gray-150 flex flex-col divide-y divide-gray-100">
                 
                 {/* 1. Default Language Item */}
                 <button
@@ -629,7 +629,7 @@ export default function SettingsPage() {
             )}
 
             {/* Audio Settings Banner Card */}
-            <div className="bg-emerald-600 text-white p-5 rounded-[1.5rem] flex items-center gap-4 shadow-md">
+            <div className="bg-emerald-600 text-white p-5 rounded-3xl flex items-center gap-4 shadow-md">
               <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-white shrink-0">
                 <Volume2 size={24} />
               </div>

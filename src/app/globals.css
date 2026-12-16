@@ -91,6 +91,24 @@
   --font-serif: var(--font-noto-serif);
   --font-arabic: "UrduNastaleeq", var(--font-noto-arabic), serif;
 
+  /* Design system: three corner sizes (controls, cards, sheets/modals) and
+     two elevations (resting, floating). Tailwind's scale maps onto them so
+     every rounded and shadow class stays consistent. rounded-full is unchanged. */
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 14px;
+  --radius-2xl: 22px;
+  --radius-3xl: 22px;
+
+  --shadow-xs: 0 2px 8px rgb(0 0 0 / 0.07);
+  --shadow-sm: 0 2px 8px rgb(0 0 0 / 0.07);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.07);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.14);
+  --shadow-xl: 0 10px 30px rgb(0 0 0 / 0.14);
+  --shadow-2xl: 0 10px 30px rgb(0 0 0 / 0.14);
+
   --animate-spin-slow: spin 3s linear infinite;
 
   @keyframes spin {

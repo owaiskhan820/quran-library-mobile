@@ -236,11 +236,11 @@ const MediaPlayer = memo(function MediaPlayer() {
       style={isMobile ? { paddingBottom: "env(safe-area-inset-bottom)" } : undefined}
     >
       <div ref={containerRef} className={`relative bg-white/95 backdrop-blur-md border border-white/30 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-4 flex flex-col gap-3 overflow-visible transition-all duration-300 ${
-        isMobile ? "rounded-t-[2.5rem] rounded-b-none" : "rounded-[2.5rem]"
+        isMobile ? "rounded-t-3xl rounded-b-none" : "rounded-3xl"
       }`}>
         
         {/* Subtle Inner Glow */}
-        <div className="absolute inset-0 rounded-[2.5rem] border border-white/20 pointer-events-none" />
+        <div className="absolute inset-0 rounded-3xl border border-white/20 pointer-events-none" />
         
         {/* Drag Handle Indicator */}
         <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-gray-200 rounded-full opacity-50 mb-1 pointer-events-none" />

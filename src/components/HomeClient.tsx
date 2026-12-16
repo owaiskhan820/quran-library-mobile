@@ -199,7 +199,7 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
               <div 
                 className="absolute inset-0 rounded-2xl"
                 style={{
-                  background: "linear-gradient(to right, rgba(var(--primary-rgb), 0.7), transparent)"
+                  background: "linear-gradient(to right, rgba(var(--primary-rgb), 0.92), rgba(var(--primary-rgb), 0.7))"
                 }}
               ></div>
               {/* Dark overlay for depth */}
