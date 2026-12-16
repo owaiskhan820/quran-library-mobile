@@ -16,11 +16,10 @@ interface HomeClientProps {
 }
 
 // Fixed page mappings for Juz navigation
-const JUZ_START_PAGES = [1, 22, 42, 62, 82, 102, 122, 142, 162, 182, 202, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+const JUZ_START_PAGES = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
 
 export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) {
   const { lastRead } = useAudioContext();
-  const [showAll, setShowAll] = useState(false);
   const [activeTab, setActiveTab] = useState<"surah" | "juz">("surah");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -38,7 +37,6 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
   const filteredChapters = searchQuery 
     ? chapters.filter(c => c.name_simple.toLowerCase().includes(searchQuery.toLowerCase()) || c.id.toString().includes(searchQuery))
     : chapters;
-  const displayedChapters = searchQuery ? filteredChapters : (showAll ? chapters : chapters.slice(0, 9));
 
   return (
     <main 
@@ -239,60 +237,27 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
         {/* Surah Grid */}
         {activeTab === "surah" && (
         <section className="mx-auto max-w-6xl px-4 py-2 sm:py-6 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {displayedChapters.map((chapter) => (
-              <Link 
-                href={`/read?p=${chapter.pages[0]}`} 
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredChapters.map((chapter) => (
+              <Link
+                href={`/read?p=${chapter.pages[0]}`}
                 key={chapter.id}
-                className="group"
+                // Every card is in the page; the browser only draws the ones scrolled near.
+                className="flex items-center gap-3 min-h-16 px-4 py-2 rounded-lg bg-surface shadow-sm active:bg-primary/5 [content-visibility:auto] [contain-intrinsic-size:auto_64px]"
               >
-                <div className="flex items-center gap-6 p-6 rounded-xl bg-surface border-2 border-primary/20 hover:border-primary hover:bg-primary/5 transition-all duration-300">
-                  {/* Chapter Number Circle */}
-                  <div className="shrink-0 w-16 h-16 rounded-full bg-background flex items-center justify-center group-hover:bg-primary/10 transition-colors duration-300">
-                    <span className="text-2xl font-serif font-bold text-primary">
-                      {chapter.id}
-                    </span>
-                  </div>
-
-                  {/* Center Content */}
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-semibold text-foreground leading-tight">
-                      {chapter.name_simple}
-                    </h3>
-                    <p className="text-sm text-muted font-medium uppercase tracking-wide">
-                      {chapter.translated_name}
-                    </p>
-                  </div>
-
-                  {/* Right Side - Arabic Name and Ayahs */}
-                  <div className="shrink-0 text-right flex flex-col justify-center items-end">
-                    <div 
-                      className="text-3xl leading-none text-primary" 
-                      style={{ fontFamily: 'surah-name-v2' }}
-                      dir="ltr"
-                    >
-                      {`surah${chapter.id.toString().padStart(3, "0")}`}
-                    </div>
-                    <div className="text-sm text-muted font-medium uppercase tracking-wide mt-1">
-                      {chapter.verses_count} AYAHS
-                    </div>
-                  </div>
-                </div>
+                <span className="shrink-0 w-9 h-9 rounded-full bg-primary/5 flex items-center justify-center text-sm font-serif font-bold text-primary">
+                  {chapter.id}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-base font-semibold text-foreground leading-tight">{chapter.name_simple}</span>
+                  <span className="block text-xs text-muted truncate">{chapter.translated_name} · {chapter.verses_count} ayahs</span>
+                </span>
+                <span className="shrink-0 text-3xl leading-none text-primary" style={{ fontFamily: 'surah-name-v2' }} dir="ltr">
+                  {`surah${chapter.id.toString().padStart(3, "0")}`}
+                </span>
               </Link>
             ))}
           </div>
-
-          {/* View All Button */}
-          {!showAll && (
-            <div className="mt-12 flex justify-center">
-              <button
-                onClick={() => setShowAll(true)}
-                className="px-8 py-3 rounded-full bg-primary text-white font-semibold hover:bg-primary/90 transition-colors duration-300 shadow-md hover:shadow-lg"
-              >
-                View All Surahs
-              </button>
-            </div>
-          )}
         </section>
         )}
 
