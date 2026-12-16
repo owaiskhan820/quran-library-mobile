@@ -69,6 +69,11 @@ const TRANSLATION_RESOURCES_PLAIN = [
   { id: 151, slug: "tafsir-e-usmani", name: "Tafsir-e-Usmani (Urdu)" },
   { id: 819, slug: "maulana-wahid-uddin-khan-urdu", name: "Maulana Wahiduddin Khan (Urdu)" },
   { id: 831, slug: "maududi-roman-urdu", name: "Maududi (Roman Urdu)" },
+  { id: 19, slug: "en-pickthall", name: "Pickthall" },
+  { id: 203, slug: "en-hilali-khan", name: "Al-Hilali & Khan" },
+  { id: 149, slug: "en-bridges", name: "Bridges (Fadel Soliman)" },
+  { id: 57, slug: "en-transliteration", name: "Transliteration" },
+  { id: 156, slug: "urdu-sayyid-qutb", name: "Fi Zilal al-Quran (Urdu translation)" },
 ];
 
 const args = process.argv.slice(2);
@@ -244,7 +249,7 @@ async function buildTranslationResource(resource, chapters, { withFootnotes }) {
         if (!rawText) return;
 
         if (!withFootnotes) {
-          ayahs[key] = { text: rawText.replace(/<[^>]*>?/gm, "") };
+          ayahs[key] = { text: rawText.replace(/<sup[^>]*>.*?<\/sup>/g, "").replace(/<[^>]*>?/gm, "") };
           return;
         }
 

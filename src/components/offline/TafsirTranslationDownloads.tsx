@@ -21,7 +21,7 @@ import { isTafsirFullyDownloaded, isTranslationDownloaded, getMissingTafsirSurah
 // Every tafsir the app offers (src/lib/tafsirs.ts TAFSIRS) is downloadable.
 const DOWNLOADABLE_TAFSIR_IDS = [14, 169, 160, 15, 16, 90, 91, 93, 94, 157, 159, 168, 817, 818];
 // Every translation the app offers (src/context/AudioContext.tsx TRANSLATIONS) is downloadable.
-const DOWNLOADABLE_TRANSLATION_IDS = [20, 84, 85, 22, 95, 158, 97, 234, 54, 151, 819, 831];
+const DOWNLOADABLE_TRANSLATION_IDS = [20, 84, 85, 22, 95, 158, 97, 234, 54, 151, 819, 831, 19, 203, 149, 57, 156];
 const ALL_SURAH_IDS = Array.from({ length: 114 }, (_, i) => i + 1);
 
 // TAFSIRS' raw names are ambiguous between these three Ibn Kathir editions

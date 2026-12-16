@@ -88,7 +88,36 @@ export const RECITERS: Reciter[] = [
   { id: 4, name: "Abu Bakr al-Shatri", style: "Murattal", slug: "shatri" },
   { id: 5, name: "Hani ar-Rifai", style: "Murattal", slug: "rifai" },
   { id: 11, name: "Mohamed al-Tablawi", style: "Murattal", slug: "tablawi" },
+  { id: 7, name: "Mishari Rashid Alafasy", style: "Murattal", slug: "alafasy" },
+  { id: 101, name: "Maher Al-Muaiqly", style: "Murattal", slug: "muaiqly" },
+  { id: 102, name: "Saad Al-Ghamdi", style: "Murattal", slug: "ghamdi" },
+  { id: 103, name: "Yasser Ad-Dussary", style: "Murattal", slug: "dussary" },
+  { id: 104, name: "Abdullah Basfar", style: "Murattal", slug: "basfar" },
+  { id: 105, name: "Ahmed Al-Ajamy", style: "Murattal", slug: "ajamy" },
+  { id: 106, name: "Ali Al-Hudhaify", style: "Murattal", slug: "hudhaify" },
+  { id: 107, name: "Muhammad Ayyoub", style: "Murattal", slug: "ayyoub" },
+  { id: 108, name: "Nasser Al-Qatami", style: "Murattal", slug: "qatami" },
+  { id: 109, name: "Abdullah Al-Juhany", style: "Murattal", slug: "juhany" },
+  { id: 110, name: "Ali Jaber", style: "Murattal", slug: "ali-jaber" },
+  { id: 111, name: "Fares Abbad", style: "Murattal", slug: "fares-abbad" },
+  { id: 112, name: "Muhammad Jibreel", style: "Murattal", slug: "jibreel" },
 ];
+
+// Reciters served from everyayah.com, keyed by reciter id -> folder.
+const EVERYAYAH_FOLDERS: Record<number, string> = {
+  101: "MaherAlMuaiqly128kbps",
+  102: "Ghamadi_40kbps",
+  103: "Yasser_Ad-Dussary_128kbps",
+  104: "Abdullah_Basfar_64kbps",
+  105: "ahmed_ibn_ali_al_ajamy_128kbps",
+  106: "Hudhaify_64kbps",
+  107: "Muhammad_Ayyoub_64kbps",
+  108: "Nasser_Alqatami_128kbps",
+  109: "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+  110: "Ali_Jaber_64kbps",
+  111: "Fares_Abbad_64kbps",
+  112: "Muhammad_Jibreel_64kbps",
+};
 
 export function buildAyahAudioUrl(surah: number, ayah: number, reciterId: number): string {
   const s = String(surah).padStart(3, "0");
@@ -118,8 +147,12 @@ export function buildAyahAudioUrl(surah: number, ayah: number, reciterId: number
       return `https://verses.quran.com/Rifai/mp3/${filename}`;
     case 11: // Mohamed al-Tablawi (Murattal)
       return `https://mirrors.quranicaudio.com/everyayah/Mohammad_al_Tablaway_128kbps/${filename}`;
+    case 7:  // Mishari Rashid Alafasy
+      return `https://verses.quran.com/Alafasy/mp3/${filename}`;
     default:
-      return "";
+      return EVERYAYAH_FOLDERS[reciterId]
+        ? `https://everyayah.com/data/${EVERYAYAH_FOLDERS[reciterId]}/${filename}`
+        : "";
   }
 }
 
@@ -130,6 +163,10 @@ export const TRANSLATIONS: Translation[] = [
   { id: 85, name: "Abdul Haleem", author: "M.A.S. Abdel Haleem", slug: "en-abdul-haleem" },
   { id: 22, name: "Yusuf Ali", author: "Abdullah Yusuf Ali", slug: "en-yusuf-ali" },
   { id: 95, name: "Tafheem-ul-Quran (English)", author: "Syed Abu Ali Maududi", slug: "en-maududi" },
+  { id: 19, name: "Pickthall", author: "M. M. W. Pickthall", slug: "en-pickthall" },
+  { id: 203, name: "Al-Hilali & Khan", author: "Al-Hilali & Muhsin Khan", slug: "en-hilali-khan" },
+  { id: 149, name: "Bridges' Translation", author: "Fadel Soliman", slug: "en-bridges" },
+  { id: 57, name: "Transliteration", author: "Latin-script pronunciation", slug: "en-transliteration" },
   
   // Urdu
   { id: 158, name: "Bayan-ul-Quran (Urdu)", author: "Dr. Israr Ahmad", slug: "bayan-ul-quran" },
@@ -139,6 +176,7 @@ export const TRANSLATIONS: Translation[] = [
   { id: 151, name: "Tafsir-e-Usmani (Urdu)", author: "Shaykh al-Hind Mahmud al-Hasan", slug: "tafsir-e-usmani" },
   { id: 819, name: "Maulana Wahiduddin Khan (Urdu)", author: "Maulana Wahiduddin Khan", slug: "maulana-wahid-uddin-khan-urdu" },
   { id: 831, name: "Maududi (Roman Urdu)", author: "Abul Ala Maududi", slug: "maududi-roman-urdu" },
+  { id: 156, name: "Fi Zilal al-Quran (Urdu)", author: "Sayyid Qutb", slug: "urdu-sayyid-qutb" },
 ];
 
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -744,7 +782,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const data = await res.json();
       if (data.translations && data.translations.length > 0) {
-        const text = data.translations[0].text.replace(/<[^>]*>?/gm, '');
+        const text = data.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '').replace(/<[^>]*>?/gm, '');
         translationCache.current.set(key, text);
         setTranslationText(text);
       }

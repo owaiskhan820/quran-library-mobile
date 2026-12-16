@@ -65,14 +65,14 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
       
       <div className="relative z-10 flex-1">
         {/* Hero Section */}
-        <section className="mx-auto max-w-6xl px-4 pt-8 pb-4 sm:px-6 lg:px-8">
-          <div className="space-y-6 text-center">
+        <section className="mx-auto max-w-6xl px-4 pt-4 pb-2 sm:pt-8 sm:pb-4 sm:px-6 lg:px-8">
+          <div className="space-y-3 sm:space-y-6 text-center">
             {/* Title */}
             <div className="space-y-4">
-              <h1 className="font-serif text-5xl sm:text-6xl font-bold text-primary leading-tight">
+              <h1 className="font-serif text-2xl sm:text-6xl font-bold text-primary leading-tight">
                 The Sacred Quran Library
               </h1>
-              <p className="text-lg text-muted mx-auto">
+              <p className="hidden sm:block text-lg text-muted mx-auto">
                 Explore the beauty of the Quran with translations and detailed explanations
               </p>
             </div>
@@ -181,16 +181,11 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
           </div>
         </section>
 
-        {/* Filter Menu */}
-        <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
-          <FilterMenu activeTab={activeTab} onTabChange={setActiveTab} />
-        </section>
-
         {/* Hero Banner - Dynamic for Continue Reading / Start Reading */}
-        <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-6xl px-4 py-2 sm:py-4 sm:px-6 lg:px-8">
           <Link href={lastRead ? `/read?p=${lastRead.pageNumber}` : "/read?p=1"}>
             <div 
-              className="relative overflow-hidden rounded-2xl p-6 md:p-12 shadow-lg hover:shadow-2xl hover:scale-[1.01] transition-all duration-500 bg-cover bg-center cursor-pointer group"
+              className="relative overflow-hidden rounded-2xl p-4 md:p-12 shadow-lg hover:shadow-2xl hover:scale-[1.01] transition-all duration-500 bg-cover bg-center cursor-pointer group"
               style={{
                 backgroundImage: "url('/resources/banner.png')",
               }}
@@ -199,16 +194,16 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
               <div 
                 className="absolute inset-0 rounded-2xl"
                 style={{
-                  background: "linear-gradient(to right, rgba(var(--primary-rgb), 0.92), rgba(var(--primary-rgb), 0.7))"
+                  background: "linear-gradient(to right, rgba(var(--primary-rgb), 0.7), transparent)"
                 }}
               ></div>
               {/* Dark overlay for depth */}
               <div className="absolute inset-0 bg-black/10 rounded-2xl group-hover:bg-black/5 transition-all"></div>
               
-              <div className="relative space-y-4 max-w-2xl">
+              <div className="relative space-y-2 sm:space-y-4 max-w-2xl">
                 {lastRead ? (
                   <>
-                    <h2 className="text-3xl sm:text-5xl font-serif font-bold text-white leading-tight">
+                    <h2 className="text-2xl sm:text-5xl font-serif font-bold text-white leading-tight">
                       Continue Reading
                     </h2>
                     <p className="text-sm sm:text-lg text-white/90 leading-relaxed font-medium">
@@ -220,7 +215,7 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
                   </>
                 ) : (
                   <>
-                    <h2 className="text-3xl sm:text-5xl font-serif font-bold text-white leading-tight">
+                    <h2 className="text-2xl sm:text-5xl font-serif font-bold text-white leading-tight">
                       Begin Your Journey
                     </h2>
                     <p className="text-sm sm:text-lg text-white/90 leading-relaxed font-medium">
@@ -236,9 +231,14 @@ export default function HomeClient({ chapters, alKahf, juzs }: HomeClientProps) 
           </Link>
         </section>
 
+        {/* Filter Menu */}
+        <section className="mx-auto max-w-6xl px-4 py-2 sm:py-4 sm:px-6 lg:px-8">
+          <FilterMenu activeTab={activeTab} onTabChange={setActiveTab} />
+        </section>
+
         {/* Surah Grid */}
         {activeTab === "surah" && (
-        <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-6xl px-4 py-2 sm:py-6 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {displayedChapters.map((chapter) => (
               <Link 
