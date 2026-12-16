@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Data folders hold hundreds of MB of JSON; scanning them for class names
+   crashes the CSS build. Class names only live in src/. */
+@source not "../../content-bundles";
+@source not "../../public";
 
 @font-face {
   font-family: "QuranCommon";
