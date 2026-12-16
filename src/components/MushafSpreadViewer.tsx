@@ -665,6 +665,128 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
     }
   };
 
+  // ---- Finger-following swipe (phones) --------------------------------------
+  // The page tracks the finger; the neighbouring page is mounted beside it and
+  // on release the pair either completes the turn or springs back. Transforms
+  // are written straight to the DOM so a drag never re-renders per frame.
+  const [dragSpread, setDragSpread] = useState<{ spread: SpreadData; dir: 'next' | 'prev' } | null>(null);
+  const activeElRef = useRef<HTMLDivElement | null>(null);
+  const dragElRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    startX: number; startY: number; startTime: number; dx: number;
+    axis: 'x' | 'y' | null; dir: 'next' | 'prev' | null; neighbor: SpreadData | null;
+  } | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const SETTLE_MS = 220;
+
+  const getCachedSpread = (page: number): SpreadData | null => {
+    if (page < 1 || page > 604) return null;
+    const rPage = getRightPageClient(page);
+    const lPage = rPage + 1 <= 604 ? rPage + 1 : rPage;
+    const rLines = pageCacheRef.current.get(rPage);
+    const lLines = pageCacheRef.current.get(lPage);
+    if (!rLines || !lLines) return null;
+    return { requestedPage: page, rightPage: rPage, leftPage: lPage, rightLines: rLines, leftLines: lLines };
+  };
+
+  // Positions both pages for a finger offset of `dx` pixels.
+  const paintDrag = (dx: number, animate: boolean) => {
+    const transition = animate ? `transform ${SETTLE_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)` : 'none';
+    const drag = dragRef.current;
+    const active = activeElRef.current;
+    if (active) {
+      active.style.transition = transition;
+      // Rubber-band when there is no page to reveal (first/last page).
+      active.style.transform = `translate3d(${drag && !drag.neighbor ? dx * 0.25 : dx}px, 0, 0)`;
+    }
+    const incoming = dragElRef.current;
+    if (incoming) {
+      const base = drag?.dir === 'next' ? '-100%' : '100%';
+      incoming.style.transition = transition;
+      incoming.style.transform = `translate3d(calc(${base} + ${dx}px), 0, 0)`;
+    }
+  };
+
+  // Place the incoming page before it is first painted, and put the resting
+  // page back at zero once a drag is over.
+  useLayoutEffect(() => {
+    if (dragRef.current) {
+      // While settling, the CSS transition owns the transforms.
+      if (!isTransitioningRef.current) paintDrag(dragRef.current.dx, false);
+    } else if (activeElRef.current && transitionState === 'idle') {
+      activeElRef.current.style.transition = 'none';
+      activeElRef.current.style.transform = 'translate3d(0, 0, 0)';
+    }
+  });
+
+  useEffect(() => () => {
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+  }, []);
+
+  const handleDragStart = (e: React.TouchEvent) => {
+    if (isDesktop || isFetching || isTransitioningRef.current || e.touches.length > 1) return;
+    const t = e.touches[0];
+    dragRef.current = {
+      startX: t.clientX, startY: t.clientY, startTime: performance.now(), dx: 0,
+      axis: null, dir: null, neighbor: null,
+    };
+  };
+
+  const handleDragMove = (e: React.TouchEvent) => {
+    const drag = dragRef.current;
+    if (!drag || isTransitioningRef.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - drag.startX;
+    const dy = t.clientY - drag.startY;
+    if (!drag.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (drag.axis !== 'x') return;
+    drag.dx = dx;
+    // Arabic reading order: dragging rightwards reveals the next page.
+    const dir = dx > 0 ? 'next' : 'prev';
+    if (dir !== drag.dir) {
+      drag.dir = dir;
+      drag.neighbor = getCachedSpread(stateRef.current.requestedPage + (dir === 'next' ? 1 : -1));
+      setDragSpread(drag.neighbor ? { spread: drag.neighbor, dir } : null);
+    }
+    paintDrag(dx, false);
+  };
+
+  const handleDragEnd = (e: React.TouchEvent) => {
+    const drag = dragRef.current;
+    if (!drag || drag.axis !== 'x' || isTransitioningRef.current) {
+      dragRef.current = null;
+      return;
+    }
+    const width = activeElRef.current?.offsetWidth || window.innerWidth;
+    const velocity = Math.abs(drag.dx) / Math.max(1, performance.now() - drag.startTime);
+    const wanted = e.type !== 'touchcancel' &&
+      (Math.abs(drag.dx) > width * 0.3 || (velocity > 0.4 && Math.abs(drag.dx) > 30));
+    const target = stateRef.current.requestedPage + (drag.dir === 'next' ? 1 : -1);
+    const neighbor = drag.neighbor;
+    const commit = wanted && !!neighbor;
+
+    isTransitioningRef.current = true;
+    paintDrag(commit ? (drag.dir === 'next' ? width : -width) : 0, true);
+    if (commit) hapticLight();
+
+    settleTimerRef.current = setTimeout(() => {
+      dragRef.current = null;
+      isTransitioningRef.current = false;
+      setDragSpread(null);
+      if (commit && neighbor) {
+        setActiveSpread(neighbor);
+        router.replace(`/read?p=${target}`, { scroll: false });
+        prefetchNeighbors(neighbor.rightPage, neighbor.leftPage);
+      } else if (wanted) {
+        // Page data not cached yet, or past the first/last page.
+        navigateToPage(target);
+      }
+    }, SETTLE_MS);
+  };
+
   const getTransformStyles = (isBuffer: boolean) => {
     const isNext = pendingDirection === 'next';
     
@@ -694,6 +816,8 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   ];
   if (bufferSpread && (transitionState === 'preparing' || transitionState === 'sliding')) {
     spreadsToRender.push({ type: 'buffer', spread: bufferSpread });
+  } else if (dragSpread) {
+    spreadsToRender.push({ type: 'buffer', spread: dragSpread.spread });
   }
 
 
@@ -705,9 +829,9 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
     <main
       className="flex-1 w-full bg-background text-foreground overflow-hidden flex flex-col items-center justify-center p-0 lg:p-4"
       style={{ perspective: "2500px" }}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEndSwipe}
+      onTouchStart={isDesktop ? handleTouchStart : undefined}
+      onTouchMove={isDesktop ? handleTouchMove : undefined}
+      onTouchEnd={isDesktop ? handleTouchEndSwipe : undefined}
       onWheel={handleWheel}
     >
       <style jsx global>{`
@@ -719,7 +843,13 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
       `}</style>
       <SpecialFontLoader />
 
-      <div className="w-full max-w-[280dvh] flex-1 flex items-center lg:items-stretch justify-center relative overflow-hidden">
+      <div
+        className="w-full max-w-[280dvh] flex-1 flex items-center lg:items-stretch justify-center relative overflow-hidden"
+        onTouchStart={handleDragStart}
+        onTouchMove={handleDragMove}
+        onTouchEnd={handleDragEnd}
+        onTouchCancel={handleDragEnd}
+      >
 
         <div
           className={`absolute inset-0 z-[101] pointer-events-none rounded-sm border-8 border-red-500/20 bg-red-500/5 mix-blend-multiply transition-opacity duration-200 ${boundaryFlash ? "opacity-100" : "opacity-0"}`}
@@ -730,11 +860,14 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
             { pageNumber: spread.rightPage, lines: spread.rightLines },
             { pageNumber: spread.leftPage, lines: spread.leftLines },
           ];
-          const styles = getTransformStyles(type === 'buffer');
+          const isDragPage = type === 'buffer' && !bufferSpread;
+          const styles = isDragPage ? undefined : getTransformStyles(type === 'buffer');
 
           return (
             <div 
-              key={`spread-wrapper-${type}`}
+              // Keyed by page so the incoming page is not rebuilt when it lands.
+              key={`spread-${spread.requestedPage}${type === 'buffer' && spread.requestedPage === activeSpread.requestedPage ? '-dup' : ''}`}
+              ref={type === 'active' ? activeElRef : isDragPage ? dragElRef : undefined}
               className="absolute inset-0 w-full h-full will-change-transform bg-background"
               style={styles}
             >
