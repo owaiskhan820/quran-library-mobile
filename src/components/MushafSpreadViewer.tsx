@@ -98,7 +98,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
 }: {
   pageNumber: number;
   lines: MushafLine[];
-  onOpenTafseer: (surah: number, ayah: number, arabicWords: string[], pageNumber: number) => void;
+  onOpenTafseer: (surah: number, ayah: number, pageNumber: number) => void;
 }) {
   const { playAyah } = useAudioActions();
   const { language } = useAudioState();
@@ -144,14 +144,14 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     if (actionMenuWord && menuContainerRef.current && gridRef.current) {
       const rect = menuContainerRef.current.getBoundingClientRect();
       const gridRect = gridRef.current.getBoundingClientRect();
-      const padding = 32;
+      const margin = 8;
+      const width = menuContainerRef.current.querySelector<HTMLElement>('[data-ayah-menu]')?.offsetWidth ?? 300;
+      const left = rect.left + rect.width / 2 - width / 2;
       let newShift = 0;
-      const menuWidth = 200;
-
-      if (rect.left - menuWidth/2 < gridRect.left + padding) {
-        newShift = (gridRect.left + padding) - (rect.left - menuWidth/2);
-      } else if (rect.right + menuWidth/2 > gridRect.right - padding) {
-        newShift = (gridRect.right - padding) - (rect.right + menuWidth/2);
+      if (left < gridRect.left - margin) {
+        newShift = gridRect.left - margin - left;
+      } else if (left + width > gridRect.right + margin) {
+        newShift = gridRect.right + margin - (left + width);
       }
       requestAnimationFrame(() => setMenuShift(newShift));
     }
@@ -233,17 +233,6 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
             line.words.map((word, idx) => {
               const isTooltipActive = activeTooltip?.word.l === word.l;
 
-              const getAyahArabicWords = (surah: string, ayah: string) => {
-                const ayahWords: string[] = [];
-                lines.forEach(l => {
-                  l.words.forEach(w => {
-                    if (w.s === surah && w.a === ayah && !w.isStopSign) {
-                      ayahWords.push(w.c);
-                    }
-                  });
-                });
-                return ayahWords;
-              };
 
               return (
                 <div key={word.l || `word-${pageNumber}-${lineIdx}-${idx}`}
@@ -273,11 +262,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
                         isOpen={actionMenuWord?.l === word.l}
                         onClose={() => setActionMenuWord(null)}
                         onListen={() => playAyah(parseInt(word.s), parseInt(word.a))}
-                        onTafseer={() => onOpenTafseer(
-                          parseInt(word.s), parseInt(word.a),
-                          getAyahArabicWords(word.s, word.a),
-                          pageNumber
-                        )}
+                        onTafseer={() => onOpenTafseer(parseInt(word.s), parseInt(word.a), pageNumber)}
                         onDownload={() => {
                           openDownloadModal({
                             tab: "ayahRange",
@@ -417,19 +402,28 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   const [tafseerData, setTafseerData] = useState<{ 
     surah: number; 
     ayah: number; 
-    arabicWords: string[]; 
+    arabic: { page: number; words: string[] }[];
     surahName: string;
-    pageNumber: number;
   } | null>(null);
 
-  const handleOpenTafseer = useCallback((surah: number, ayah: number, arabicWords: string[], pageNumber: number) => {
+  const handleOpenTafseer = useCallback((surah: number, ayah: number, pageNumber: number) => {
+    // The popup sits on the ayah's last page; a long ayah may start on the one before.
+    const arabic = [pageNumber - 1, pageNumber]
+      .map((page) => ({
+        page,
+        words: (pageCacheRef.current.get(page) ?? [])
+          .flatMap((line) => line.words)
+          .filter((w) => Number(w.s) === surah && Number(w.a) === ayah && !w.isStopSign)
+          .map((w) => w.c),
+      }))
+      .filter((part) => part.words.length > 0);
+    arabic.forEach((part) => loadPageFont(part.page));
     const chapter = chaptersTiny.find(c => Number(c.id) === Number(surah));
     requestAnimationFrame(() => {
       setTafseerData({
         surah,
         ayah,
-        arabicWords,
-        pageNumber,
+        arabic,
         surahName: chapter?.name_simple || `Surah ${surah}`,
       });
       stopAudio();
@@ -987,6 +981,7 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
         surahId={tafseerData?.surah || 0}
         surahName={tafseerData?.surahName || ""}
         ayahNumber={tafseerData?.ayah || 0}
+        arabic={tafseerData?.arabic}
         language={language}
         tafsirId={tafsirId}
       />

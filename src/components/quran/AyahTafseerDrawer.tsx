@@ -1,9 +1,13 @@
 "use client";
 
-import { ChevronLeft, ChevronDown, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { TAFSIRS, DEFAULT_TAFSIR_ID, getTafsirsByLanguage } from "@/lib/tafsirs";
 import { resolveTafsirText } from "@/lib/offline/resolve/tafsir";
+import { resolveTranslationText } from "@/lib/offline/resolve/translation";
+import { useAudioActions, useAudioState, TRANSLATIONS, RTL_TRANSLATION_IDS } from "@/context/AudioContext";
+import { useBackClose } from "@/lib/useBackClose";
+import PickerList from "@/components/PickerList";
 
 interface AyahTafseerDrawerProps {
   isOpen: boolean;
@@ -11,8 +15,8 @@ interface AyahTafseerDrawerProps {
   surahId: number;
   surahName: string;
   ayahNumber: number;
-  arabicWords?: string[];
-  pageNumber?: number;
+  /** The ayah's glyphs, grouped by the page font that draws them. */
+  arabic?: { page: number; words: string[] }[];
   language: "en" | "ur";
   tafsirId: number;
 }
@@ -23,26 +27,24 @@ export default function AyahTafseerDrawer({
   surahId,
   surahName,
   ayahNumber,
+  arabic = [],
   language,
   tafsirId,
 }: AyahTafseerDrawerProps) {
+  const { translationId: savedTranslationId } = useAudioState();
+  const { setTranslationId } = useAudioActions();
+  // "Off" only applies to the player; this screen always shows a translation.
+  const translationId = savedTranslationId || (language === "ur" ? 158 : 20);
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [picker, setPicker] = useState<"translation" | "tafsir" | null>(null);
+  const [retry, setRetry] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [selectedTafseerId, setSelectedTafseerId] = useState(DEFAULT_TAFSIR_ID);
   const [tafsirText, setTafsirText] = useState<string | null>(null);
   const [coverageRange, setCoverageRange] = useState<{ from: number; to: number } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Extract unique languages from TAFSIRS
-  const availableLanguages = useMemo(() => {
-    const langs = TAFSIRS.map((t) => t.language);
-    return [...new Set(langs)].sort();
-  }, []);
-
-  // Filter tafsirs based on selected language
-  const filteredTafsirs = useMemo(() => {
-    return getTafsirsByLanguage(selectedLanguage);
-  }, [selectedLanguage]);
 
   // Handle Initial Defaults — prefer the user's persisted tafsir preference
   // (set via Settings or a prior manual pick in this drawer) over a hardcoded
@@ -69,42 +71,36 @@ export default function AyahTafseerDrawer({
     }
   }, [isOpen, language, selectedLanguage, tafsirId]);
 
-  const onCloseRef = useRef(onClose);
+  useBackClose(isOpen, onClose);
+  useBackClose(isOpen && picker !== null, () => setPicker(null));
+
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+    if (!isOpen) setPicker(null);
+    else scrollRef.current?.scrollTo(0, 0);
+  }, [isOpen, surahId, ayahNumber]);
 
-  // Register overlay close handler for Android hardware back button
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClose = () => {
-      onCloseRef.current();
-    };
-
-    if (typeof window !== "undefined") {
-      (window as any).__activeOverlays = (window as any).__activeOverlays || [];
-      (window as any).__activeOverlays.push(handleClose);
-    }
-
-    return () => {
-      if (typeof window !== "undefined" && (window as any).__activeOverlays) {
-        (window as any).__activeOverlays = (window as any).__activeOverlays.filter(
-          (cb: any) => cb !== handleClose
-        );
+    if (!isOpen || !surahId || !ayahNumber) return;
+    let stale = false;
+    setTranslation(null);
+    (async () => {
+      try {
+        let text = (await resolveTranslationText(translationId, surahId, ayahNumber))?.text;
+        if (!text) {
+          const res = await fetch(
+            `https://api.quran.com/api/v4/quran/translations/${translationId}?verse_key=${surahId}:${ayahNumber}`,
+            { signal: AbortSignal.timeout(8000) }
+          );
+          const data = await res.json();
+          text = data.translations?.[0]?.text?.replace(/<sup[^>]*>.*?<\/sup>/g, "").replace(/<[^>]*>/g, "");
+        }
+        if (!stale) setTranslation(text || "Translation not found for this ayah.");
+      } catch {
+        if (!stale) setTranslation("Could not load the translation. Check your connection.");
       }
-    };
-  }, [isOpen]);
-
-  // Fix: Sync Tafseer selection when Language changes
-  useEffect(() => {
-    if (selectedLanguage && filteredTafsirs.length > 0) {
-      const isStillAvailable = filteredTafsirs.some(t => t.id === selectedTafseerId);
-      if (!isStillAvailable) {
-        setSelectedTafseerId(filteredTafsirs[0].id);
-      }
-    }
-  }, [selectedLanguage, filteredTafsirs, selectedTafseerId]);
+    })();
+    return () => { stale = true; };
+  }, [isOpen, surahId, ayahNumber, translationId, retry]);
 
   // Fetch Tafsir text
   useEffect(() => {
@@ -163,7 +159,7 @@ export default function AyahTafseerDrawer({
     };
 
     fetchTafsir();
-  }, [isOpen, surahId, ayahNumber, selectedTafseerId]);
+  }, [isOpen, surahId, ayahNumber, selectedTafseerId, retry]);
 
   const currentTafsirInfo = TAFSIRS.find(t => t.id === selectedTafseerId);
   const isArabicTafsir = currentTafsirInfo?.language === "arabic";
@@ -171,6 +167,21 @@ export default function AyahTafseerDrawer({
   const isRTL = isArabicTafsir || isUrduTafsir;
 
   const siteIsUrdu = language === "ur";
+  const translationInfo = TRANSLATIONS.find((t) => t.id === translationId);
+  const translationIsRTL = RTL_TRANSLATION_IDS.includes(translationId);
+
+  const sourceRow = (label: string, name: string | undefined, open: () => void) => (
+    <div className="flex items-center justify-between gap-3 border-t border-divider pt-3 mb-3" dir="ltr">
+      <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</span>
+      <button
+        onClick={open}
+        className="flex items-center gap-1 min-h-9 px-3 rounded-lg bg-primary/5 text-primary text-sm font-semibold active:bg-primary/15"
+      >
+        <span className="truncate max-w-48">{name}</span>
+        <ChevronRight size={16} className="shrink-0" />
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -190,64 +201,70 @@ export default function AyahTafseerDrawer({
               style={{ paddingTop: "calc(var(--safe-area-inset-top, 0px) + 1rem)", paddingBottom: "1rem" }}
             >
               <button
-                onClick={onClose}
-                className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-all text-emerald-800 active:scale-95 duration-200 shrink-0"
+                onClick={picker ? () => setPicker(null) : onClose}
+                className="p-2 -ml-2 rounded-full text-primary active:bg-gray-100 shrink-0"
                 aria-label="Go back"
               >
                 <ChevronLeft size={24} strokeWidth={2.5} />
               </button>
-              <div className={`flex-1 flex flex-col ${siteIsUrdu ? "items-end text-right pr-2" : "items-start pl-2"}`}>
-                <h2 className={`text-xl font-bold text-gray-900 ${siteIsUrdu ? "font-urdu" : "font-sans"}`}>
-                  {siteIsUrdu ? `${surahName} - آیت ${ayahNumber}` : `${surahName} - Ayah ${ayahNumber}`}
-                </h2>
-                <p className="text-[10px] text-primary/60 font-black uppercase tracking-[0.2em] mt-0.5">Commentary / Tafseer</p>
-              </div>
+              <h2 className="flex-1 text-lg font-bold font-serif text-primary">
+                {picker === "translation" ? (siteIsUrdu ? "ترجمہ" : "Translation")
+                  : picker === "tafsir" ? (siteIsUrdu ? "تفسیر" : "Tafsir source")
+                  : siteIsUrdu ? `${surahName} - آیت ${ayahNumber}` : `${surahName} · Ayah ${ayahNumber}`}
+              </h2>
             </div>
 
-            {/* Selection Engine */}
-            <div className="px-6 py-6 space-y-5 border-b border-divider bg-gray-50/40">
-              <div className="flex flex-col gap-2">
-                <label className={`text-[10px] font-black text-muted-dark uppercase tracking-widest ${siteIsUrdu ? "text-right pr-1" : "pl-1"}`}>
-                  {siteIsUrdu ? "زبان" : "Language"}
-                </label>
-                <div className="relative group">
-                  <select
-                    value={selectedLanguage}
-                    onChange={(e) => setSelectedLanguage(e.target.value)}
-                    className="w-full appearance-none bg-white border border-divider rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer capitalize shadow-sm group-hover:border-primary/30"
-                  >
-                    {availableLanguages.map((l) => (
-                      <option key={l} value={l}>{l}</option>
+            {picker && (
+              <div className="flex-1 overflow-y-auto bg-background px-4 py-4 flex flex-col gap-4 text-left" dir="ltr">
+                {picker === "translation"
+                  ? ([["English", false], ["Urdu", true]] as const).map(([title, urdu]) => (
+                      <PickerList
+                        key={title}
+                        title={title}
+                        selected={translationId}
+                        onSelect={(id) => { setTranslationId(id); setPicker(null); }}
+                        // 831 is Roman Urdu: Urdu, but written left-to-right.
+                        items={TRANSLATIONS
+                          .filter((t) => (RTL_TRANSLATION_IDS.includes(t.id) || t.id === 831) === urdu)
+                          .map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
+                      />
+                    ))
+                  : (["english", "urdu", "arabic"] as const).map((lang) => (
+                      <PickerList
+                        key={lang}
+                        title={lang}
+                        selected={selectedTafseerId}
+                        onSelect={(id) => { setSelectedLanguage(lang); setSelectedTafseerId(id); setPicker(null); }}
+                        items={getTafsirsByLanguage(lang).map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
+                      />
                     ))}
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none group-hover:text-primary transition-colors" size={14} />
-                </div>
               </div>
+            )}
 
-              <div className="flex flex-col gap-2">
-                <label className={`text-[10px] font-black text-muted-dark uppercase tracking-widest ${siteIsUrdu ? "text-right pr-1" : "pl-1"}`}>
-                  {siteIsUrdu ? "تفسیر" : "Commentary Source"}
-                </label>
-                <div className="relative group">
-                  <select
-                    value={selectedTafseerId}
-                    onChange={(e) => setSelectedTafseerId(Number(e.target.value))}
-                    className="w-full appearance-none bg-white border border-divider rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer shadow-sm group-hover:border-primary/30"
-                  >
-                    {filteredTafsirs.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none group-hover:text-primary transition-colors" size={14} />
-                </div>
-              </div>
-            </div>
-
-            {/* Viewport */}
-            <div 
-              className="flex-1 overflow-y-auto px-6 py-8 space-y-10 book-scrollbar bg-white"
+            {/* Viewport: stays mounted under the list so the scroll position survives */}
+            <div
+              ref={scrollRef}
+              className={`flex-1 overflow-y-auto px-5 py-5 book-scrollbar bg-white ${picker ? "hidden" : ""}`}
               style={{ WebkitOverflowScrolling: "touch" }}
             >
+              <div className="text-2xl leading-[2.2] text-center text-[#1a1a1a] mb-4" dir="rtl">
+                {arabic.map((part) => (
+                  <span key={part.page} style={{ fontFamily: `p${part.page}` }}>
+                    {part.words.join(" ")}{" "}
+                  </span>
+                ))}
+              </div>
+
+              {sourceRow(siteIsUrdu ? "ترجمہ" : "Translation", translationInfo?.name, () => setPicker("translation"))}
+              <p
+                className={`mb-6 text-gray-700 ${translationIsRTL ? "font-urdu text-xl leading-[2] text-right" : "text-base leading-[1.7] text-left"}`}
+                dir={translationIsRTL ? "rtl" : "ltr"}
+              >
+                {translation ?? <Loader2 className="w-5 h-5 text-primary animate-spin" />}
+              </p>
+
+              {sourceRow(siteIsUrdu ? "تفسیر" : "Tafsir", currentTafsirInfo?.name, () => setPicker("tafsir"))}
+
               {/* Dynamic Content Core */}
               <div
                 className={`min-h-[200px] tafsir-content pb-10
@@ -270,7 +287,7 @@ export default function AyahTafseerDrawer({
                     <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center text-red-600 text-2xl">⚠️</div>
                     <p className="text-sm text-red-900 font-medium leading-relaxed">{error}</p>
                     <button
-                      onClick={() => setSelectedTafseerId(selectedTafseerId)} // Trigger re-effect
+                      onClick={() => setRetry((n) => n + 1)}
                       className="mt-2 px-6 py-2 bg-red-600 text-white text-xs font-black uppercase rounded-full shadow-lg shadow-red-200 hover:bg-red-700 transition-all"
                     >
                       {siteIsUrdu ? "دوبارہ کوشش کریں" : "Retry Connection"}
