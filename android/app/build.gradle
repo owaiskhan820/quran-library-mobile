@@ -17,6 +17,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Installs side-by-side with the store/release app so local data is untouched.
+            applicationIdSuffix ".debug"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

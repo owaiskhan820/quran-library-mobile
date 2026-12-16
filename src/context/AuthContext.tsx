@@ -62,7 +62,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
     try {
-      await FirebaseAuthentication.signInWithGoogle();
+      // Credential Manager isn't available on many Android devices (e.g. no
+      // up-to-date Google Play services); the legacy Google Sign-In flow is.
+      await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setAuthError(message);
