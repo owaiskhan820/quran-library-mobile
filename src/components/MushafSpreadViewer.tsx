@@ -46,8 +46,25 @@ function SharedTooltip({
   onDismiss: () => void;
 }) {
   const translation = language === 'ur' ? word.ur : word.en;
-  if (!translation) return null;
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const [shiftX, setShiftX] = useState(0);
   const isTop = lineIdx > 0;
+
+  // Keep the bubble inside the screen for words near the left/right edges;
+  // the arrow keeps pointing at the word.
+  useLayoutEffect(() => {
+    const el = bubbleRef.current;
+    if (!el) return;
+    const margin = 8;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    let shift = 0;
+    if (rect.left < margin) shift = margin - rect.left;
+    else if (rect.right > vw - margin) shift = vw - margin - rect.right;
+    setShiftX(shift);
+  }, [word.l, translation]);
+
+  if (!translation) return null;
 
   return (
     <div
@@ -55,11 +72,13 @@ function SharedTooltip({
         ${isTop ? "top-0 -translate-y-full pb-2" : "bottom-0 translate-y-full pt-2"}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className={`bg-[#54948F] text-white px-3 py-1.5 rounded-md
+      <div ref={bubbleRef} style={{ transform: `translateX(${shiftX}px)` }}
+        className={`bg-[#54948F] text-white px-3 py-1.5 rounded-md
         whitespace-nowrap font-medium shadow-lg relative
         ${language === 'ur' ? 'font-arabic text-lg pb-2' : 'text-sm'}`}>
         {translation}
-        <div className={`absolute left-1/2 -translate-x-1/2 w-0 h-0
+        <div style={{ left: `calc(50% - ${shiftX}px)` }}
+          className={`absolute -translate-x-1/2 w-0 h-0
           border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent
           ${isTop
             ? "top-full border-t-[6px] border-t-[#54948F]"
@@ -141,12 +160,6 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     requestAnimationFrame(() => setActionMenuWord(null));
   }, [pageNumber, setActionMenuWord]);
 
-  useEffect(() => {
-    const isReady = document.fonts.check(`1em p${pageNumber}`);
-    console.log(
-      `[GRID RENDER] page=${pageNumber} | font_ready=${isReady} | lines=${lines.length} | ts=${performance.now().toFixed(1)}`
-    );
-  });  // no dependency array — fires after EVERY render
 
   function Basmalah() {
     return (
@@ -377,13 +390,6 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
 
   const { requestedPage, rightPage, leftPage, rightLines, leftLines } = activeSpread;
 
-  useEffect(() => {
-    const isRightReady = document.fonts.check(`1em p${activeSpread.rightPage}`);
-    const isLeftReady = document.fonts.check(`1em p${activeSpread.leftPage}`);
-    console.log(
-      `[SPREAD LAND] right=${activeSpread.rightPage} ready=${isRightReady} | left=${activeSpread.leftPage} ready=${isLeftReady} | ts=${performance.now().toFixed(1)}`
-    );
-  }, [activeSpread]);
   const [isFetching, setIsFetching] = useState(false);
   const [pendingDirection, setPendingDirection] = useState<'next' | 'prev' | null>(null);
   const [boundaryFlash, setBoundaryFlash] = useState<'start' | 'end' | null>(null);

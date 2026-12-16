@@ -11,7 +11,7 @@ function NativeChromeSetup() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    StatusBar.setStyle({ style: Style.Light  /* dark icons for the light UI */ }).catch(() => {});
 
     if (Capacitor.getPlatform() === "android") {
       document.documentElement.style.setProperty("--safe-area-inset-top", "32px");
