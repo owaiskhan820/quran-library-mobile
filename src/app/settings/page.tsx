@@ -1,9 +1,10 @@
 "use client";
 
+import { hapticSelection } from "@/lib/haptics";
+import { useBackClose } from "@/lib/useBackClose";
 import { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAudioContext, RECITERS, TRANSLATIONS } from "@/context/AudioContext";
+import { useAudioContext, RECITERS, TRANSLATIONS, RTL_TRANSLATION_IDS } from "@/context/AudioContext";
 import { TAFSIRS } from "@/lib/tafsirs";
 import { useAuth } from "@/context/AuthContext";
 import { getManifestSnapshot, getStorageUsage, isTafsirFullyDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
@@ -22,11 +23,9 @@ import {
   Languages,
   Download,
   Search,
-  SlidersHorizontal,
   Trash2,
   Play,
-  MoreVertical,
-  Volume2
+  HardDrive,
 } from "lucide-react";
 
 interface ChapterTinyEntry {
@@ -45,13 +44,39 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 }
 
-// Get initials for translation avatar icons (e.g. "Sahih International" -> "SI")
-function getInitials(name: string): string {
-  const parts = name.split(" ");
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+
+// One compact single-choice list, shared by the reciter, translation and tafsir pickers.
+function PickerList({ title, items, selected, onSelect, empty }: {
+  title?: string;
+  items: { id: number; label: string; detail?: string }[];
+  selected: number;
+  onSelect: (id: number) => void;
+  empty?: string;
+}) {
+  if (items.length === 0) {
+    return empty ? <p className="text-center text-sm text-gray-400 py-10">{empty}</p> : null;
   }
-  return name.slice(0, 2).toUpperCase();
+  return (
+    <section>
+      {title && <h2 className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">{title}</h2>}
+      <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100 overflow-hidden">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => { hapticSelection(); onSelect(item.id); }}
+            aria-pressed={item.id === selected}
+            className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left active:bg-gray-100 transition-colors"
+          >
+            <span className="flex-1 min-w-0">
+              <span className={`block text-base font-medium ${item.id === selected ? "text-primary" : "text-gray-900"}`}>{item.label}</span>
+              {item.detail && <span className="block text-sm text-gray-500 truncate">{item.detail}</span>}
+            </span>
+            {item.id === selected && <Check size={18} className="text-primary shrink-0" />}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function SettingsPage() {
@@ -70,6 +95,8 @@ export default function SettingsPage() {
   } = useAudioContext();
 
   const [activeView, setActiveView] = useState<SubView>("main");
+  // Android back returns to the settings list instead of leaving Settings.
+  useBackClose(activeView !== "main", () => setActiveView("main"));
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Search filter query states
@@ -315,52 +342,42 @@ export default function SettingsPage() {
       >
         <button
           onClick={handleHeaderBack}
-          className="p-2 -ml-2 rounded-full hover:bg-gray-50 active:scale-95 transition-all text-emerald-800"
+          className="p-2 -ml-2 rounded-full hover:bg-gray-50 active:scale-95 transition-all text-primary"
           aria-label="Go back"
         >
           <ChevronLeft size={24} strokeWidth={2.5} />
         </button>
 
         {activeView === "main" && (
-          <h1 className="text-2xl font-bold font-serif text-emerald-800 flex-1 pl-4">Settings</h1>
+          <h1 className="text-2xl font-bold font-serif text-primary flex-1 pl-4">Settings</h1>
         )}
         {activeView === "language" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">Default Language</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Default Language</h1>
         )}
         {activeView === "reciter" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">Default Reciter</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Default Reciter</h1>
         )}
         {activeView === "translation" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">Default Translation</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Default Translation</h1>
         )}
         {activeView === "tafsir" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">Default Tafsir</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Default Tafsir</h1>
         )}
         {activeView === "downloads" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">My Downloads</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Manage Downloads</h1>
         )}
         {activeView === "textDownloads" && (
-          <h1 className="text-xl font-bold text-emerald-800 flex-1 pl-4">Offline Tafsir & Translations</h1>
+          <h1 className="text-xl font-bold text-primary flex-1 pl-4">Tafsir &amp; Translations</h1>
         )}
 
         {/* Right action based on activeView */}
-        {activeView === "main" && (
-          <div className="w-9 h-9 rounded-full overflow-hidden border border-emerald-800/10 shadow-sm">
-            {user?.photoUrl ? (
-              <img src={user.photoUrl} alt="Profile" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold text-sm">
-                <User size={16} />
-              </div>
-            )}
-          </div>
-        )}
+        {activeView === "main" && <div className="w-9" />}
         {activeView === "language" && (
-          <div className="w-9 h-9 rounded-full overflow-hidden border border-emerald-800/10 shadow-sm">
+          <div className="w-9 h-9 rounded-full overflow-hidden border border-primary/10 shadow-sm">
             {user?.photoUrl ? (
               <img src={user.photoUrl} alt="Profile" className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold text-sm">
+              <div className="w-full h-full bg-primary/5 text-primary flex items-center justify-center font-bold text-sm">
                 <User size={16} />
               </div>
             )}
@@ -369,7 +386,7 @@ export default function SettingsPage() {
         {activeView === "reciter" && (
           <button
             onClick={() => setShowReciterSearch(!showReciterSearch)}
-            className={`p-2 rounded-full transition-colors ${showReciterSearch ? "bg-emerald-50 text-emerald-800" : "text-gray-500 hover:bg-gray-50"}`}
+            className={`p-2 rounded-full transition-colors ${showReciterSearch ? "bg-primary/5 text-primary" : "text-gray-500 hover:bg-gray-50"}`}
           >
             <Search size={20} />
           </button>
@@ -377,7 +394,7 @@ export default function SettingsPage() {
         {activeView === "translation" && (
           <button
             onClick={() => setShowTranslationSearch(!showTranslationSearch)}
-            className={`p-2 rounded-full transition-colors ${showTranslationSearch ? "bg-emerald-50 text-emerald-800" : "text-gray-500 hover:bg-gray-50"}`}
+            className={`p-2 rounded-full transition-colors ${showTranslationSearch ? "bg-primary/5 text-primary" : "text-gray-500 hover:bg-gray-50"}`}
           >
             <Search size={20} />
           </button>
@@ -385,14 +402,9 @@ export default function SettingsPage() {
         {activeView === "tafsir" && (
           <button
             onClick={() => setShowTafsirSearch(!showTafsirSearch)}
-            className={`p-2 rounded-full transition-colors ${showTafsirSearch ? "bg-emerald-50 text-emerald-800" : "text-gray-500 hover:bg-gray-50"}`}
+            className={`p-2 rounded-full transition-colors ${showTafsirSearch ? "bg-primary/5 text-primary" : "text-gray-500 hover:bg-gray-50"}`}
           >
             <Search size={20} />
-          </button>
-        )}
-        {activeView === "downloads" && (
-          <button className="p-2 rounded-full text-gray-500 hover:bg-gray-50">
-            <MoreVertical size={20} />
           </button>
         )}
       </header>
@@ -402,121 +414,42 @@ export default function SettingsPage() {
         
         {/* ================= VIEW: MAIN DASHBOARD ================= */}
         {activeView === "main" && (
-          <div className="flex-1 bg-slate-50 p-6 flex flex-col justify-between">
-            <div className="w-full">
-              
-              {/* White Menu Card Container */}
-              <div className="bg-white rounded-3xl p-6 shadow-2xl border border-gray-150 flex flex-col divide-y divide-gray-100">
-                
-                {/* 1. Default Language Item */}
-                <button
-                  onClick={() => setActiveView("language")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <Globe size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">Default Language</h2>
-                      <p className="font-sans text-emerald-800 text-sm font-semibold mt-0.5">{activeLanguageName}</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-                {/* 2. Default Reciter Item */}
-                <button
-                  onClick={() => setActiveView("reciter")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <Mic2 size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">Default Reciter</h2>
-                      <p className="font-sans text-emerald-800 text-sm font-semibold mt-0.5">{activeReciterName}</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-                {/* 3. Default Translation Item */}
-                <button
-                  onClick={() => setActiveView("translation")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <Languages size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">Default Translation</h2>
-                      <p className="font-sans text-emerald-800 text-sm font-semibold mt-0.5">{activeTranslationName}</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-                {/* 3b. Default Tafsir Item */}
-                <button
-                  onClick={() => setActiveView("tafsir")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <BookOpen size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">Default Tafsir</h2>
-                      <p className="font-sans text-emerald-800 text-sm font-semibold mt-0.5">{activeTafsirName}</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-                {/* 4. My Downloads Item */}
-                <button
-                  onClick={() => setActiveView("downloads")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <Download size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">My Downloads</h2>
-                      <p className="font-sans text-gray-500 text-sm font-medium mt-0.5">{storageInfo.usedStr} used</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-                {/* 5. Offline Tafsir & Translations Item */}
-                <button
-                  onClick={() => setActiveView("textDownloads")}
-                  className="flex items-center justify-between py-5 text-left w-full focus:outline-none group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center text-teal-800">
-                      <BookOpen size={22} strokeWidth={2} />
-                    </div>
-                    <div>
-                      <h2 className="font-sans font-bold text-gray-900 text-lg leading-tight">Offline Tafsir & Translations</h2>
-                      <p className="font-sans text-gray-500 text-sm font-medium mt-0.5">Download for offline reading</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={20} className="text-gray-300 group-hover:text-emerald-800 transition-colors" />
-                </button>
-
-              </div>
-            </div>
-
-            {/* Dash Footer */}
-            <div className="w-full text-center mt-8 mb-4">
-              <p className="text-xs text-gray-500 font-sans tracking-wide">All changes are saved automatically</p>
-            </div>
+          <div className="flex-1 px-4 py-5 flex flex-col gap-6">
+            {([
+              { title: "Reading", rows: [
+                { view: "language", Icon: Globe, label: "Language", value: activeLanguageName },
+                { view: "translation", Icon: Languages, label: "Translation", value: activeTranslationName },
+                { view: "tafsir", Icon: BookOpen, label: "Tafsir", value: activeTafsirName },
+              ] },
+              { title: "Listening", rows: [
+                { view: "reciter", Icon: Mic2, label: "Reciter", value: activeReciterName },
+              ] },
+              { title: "Offline", rows: [
+                { view: "textDownloads", Icon: Download, label: "Get tafsir & translations", value: "" },
+                { view: "downloads", Icon: HardDrive, label: "Manage downloads", value: `${storageInfo.usedStr} used` },
+              ] },
+            ] as const).map((group) => (
+              <section key={group.title}>
+                <h2 className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">{group.title}</h2>
+                <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100 overflow-hidden">
+                  {group.rows.map(({ view, Icon, label, value }) => (
+                    <button
+                      key={view}
+                      onClick={() => { hapticSelection(); setActiveView(view); }}
+                      className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left active:bg-gray-100 transition-colors"
+                    >
+                      <Icon size={20} className="text-primary shrink-0" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-base font-medium text-gray-900">{label}</span>
+                        {value && <span className="block text-sm text-gray-500 truncate">{value}</span>}
+                      </span>
+                      <ChevronRight size={18} className="text-gray-300 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+            <p className="text-xs text-gray-400 text-center">Changes are saved automatically</p>
           </div>
         )}
 
@@ -536,10 +469,10 @@ export default function SettingsPage() {
                 <button
                   onClick={() => setTempLang("en")}
                   className={`w-full text-left p-5 rounded-2xl border bg-white flex items-start gap-4 transition-all focus:outline-none shadow-sm ${
-                    tempLang === "en" ? "border-emerald-800 ring-2 ring-emerald-800/10" : "border-gray-200"
+                    tempLang === "en" ? "border-primary ring-2 ring-primary/10" : "border-gray-200"
                   }`}
                 >
-                  <div className={`p-2 rounded-xl ${tempLang === "en" ? "bg-emerald-800 text-white" : "bg-gray-100 text-gray-500"}`}>
+                  <div className={`p-2 rounded-xl ${tempLang === "en" ? "bg-primary text-white" : "bg-gray-100 text-gray-500"}`}>
                     <Globe size={20} />
                   </div>
                   <div className="flex-1">
@@ -547,7 +480,7 @@ export default function SettingsPage() {
                     <p className="text-xs text-gray-400 mt-1">Global Standard (US/UK)</p>
                   </div>
                   {tempLang === "en" && (
-                    <div className="w-6 h-6 rounded-full bg-emerald-800 text-white flex items-center justify-center shadow-md">
+                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shadow-md">
                       <Check size={14} strokeWidth={3} />
                     </div>
                   )}
@@ -557,10 +490,10 @@ export default function SettingsPage() {
                 <button
                   onClick={() => setTempLang("ur")}
                   className={`w-full text-left p-5 rounded-2xl border bg-white flex items-start gap-4 transition-all focus:outline-none shadow-sm ${
-                    tempLang === "ur" ? "border-emerald-800 ring-2 ring-emerald-800/10" : "border-gray-200"
+                    tempLang === "ur" ? "border-primary ring-2 ring-primary/10" : "border-gray-200"
                   }`}
                 >
-                  <div className={`p-2 rounded-xl ${tempLang === "ur" ? "bg-emerald-800 text-white" : "bg-gray-100 text-gray-500"}`}>
+                  <div className={`p-2 rounded-xl ${tempLang === "ur" ? "bg-primary text-white" : "bg-gray-100 text-gray-500"}`}>
                     <Languages size={20} />
                   </div>
                   <div className="flex-1">
@@ -568,7 +501,7 @@ export default function SettingsPage() {
                     <p className="text-xs text-gray-400 mt-1">Urdu</p>
                   </div>
                   {tempLang === "ur" && (
-                    <div className="w-6 h-6 rounded-full bg-emerald-800 text-white flex items-center justify-center shadow-md">
+                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shadow-md">
                       <Check size={14} strokeWidth={3} />
                     </div>
                   )}
@@ -601,7 +534,7 @@ export default function SettingsPage() {
                     setLanguage(tempLang);
                     setActiveView("main");
                   }}
-                  className="bg-emerald-800 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-emerald-800/20 active:scale-95 transition-all text-sm leading-none"
+                  className="bg-primary text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-primary/20 active:scale-95 transition-all text-sm leading-none"
                 >
                   Apply Changes
                 </button>
@@ -612,241 +545,82 @@ export default function SettingsPage() {
 
         {/* ================= VIEW: DEFAULT RECITER ================= */}
         {activeView === "reciter" && (
-          <div className="flex-1 bg-slate-50 p-6 flex flex-col gap-6">
-            
-            {/* Search Input Box */}
+          <div className="flex-1 px-4 py-5 flex flex-col gap-4">
             {showReciterSearch && (
-              <div className="relative animate-fade-in">
-                <input
-                  type="text"
-                  placeholder="Search Qari..."
-                  value={searchReciterQuery}
-                  onChange={(e) => setSearchReciterQuery(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/10 focus:border-emerald-800/40 transition-all placeholder:text-gray-400 shadow-sm"
-                />
-                <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              </div>
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search reciters..."
+                value={searchReciterQuery}
+                onChange={(e) => setSearchReciterQuery(e.target.value)}
+                className="w-full px-4 py-3 bg-white rounded-lg shadow-sm text-sm outline-none focus:ring-2 focus:ring-primary/30"
+              />
             )}
-
-            {/* Audio Settings Banner Card */}
-            <div className="bg-emerald-600 text-white p-5 rounded-3xl flex items-center gap-4 shadow-md">
-              <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-white shrink-0">
-                <Volume2 size={24} />
-              </div>
-              <div>
-                <h3 className="font-bold text-base">Audio Settings</h3>
-                <p className="text-xs text-white/90 leading-normal mt-0.5">
-                  Select your preferred Qari for verse-by-verse recitation and background playback.
-                </p>
-              </div>
-            </div>
-
-            {/* Reciter Options Cards List */}
-            <div className="space-y-3 overflow-y-auto max-h-[55vh] pb-10 custom-scrollbar pr-1">
-              {filteredReciters.map((r) => {
-                const isSelected = reciterId === r.id;
-                
-                return (
-                  <button
-                    key={r.id}
-                    onClick={() => setReciter(r.id)}
-                    className={`w-full text-left p-4 rounded-2xl border bg-white flex items-center gap-4 transition-all focus:outline-none shadow-sm ${
-                      isSelected
-                        ? "border-emerald-800 bg-emerald-50/20 ring-2 ring-emerald-800/5"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    {/* Circle Avatar placeholder/photo */}
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border shadow-sm ${
-                      isSelected ? "bg-emerald-800 text-white border-emerald-800/20" : "bg-gray-100 text-gray-400 border-gray-200"
-                    }`}>
-                      <User size={20} />
-                    </div>
-
-                    <div className="flex-1">
-                      <h4 className={`font-bold text-sm leading-tight ${isSelected ? "text-emerald-950 font-extrabold" : "text-gray-900"}`}>
-                        {r.name}
-                      </h4>
-                      <span className="text-[10px] bg-slate-100 text-slate-500 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider mt-1.5 inline-block">
-                        {r.style || "Murattal"}
-                      </span>
-                    </div>
-
-                    {isSelected && (
-                      <div className="w-6 h-6 rounded-full bg-emerald-800 text-white flex items-center justify-center shadow-md shrink-0">
-                        <Check size={14} strokeWidth={3} />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-
-              {filteredReciters.length === 0 && (
-                <p className="text-center text-sm text-gray-400 py-10">No Qaris match your search.</p>
-              )}
-            </div>
-
-            {/* Bottom Nav Bar Representation */}
-            <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 py-2.5 px-6 flex justify-around items-center z-50">
-              <div className="w-full max-w-md flex justify-around items-center">
-                <Link href="/read" className="flex flex-col items-center text-gray-400 hover:text-emerald-800 transition-colors">
-                  <BookOpen size={20} />
-                  <span className="text-[10px] font-bold mt-1">Read</span>
-                </Link>
-                <Link href="/" className="flex flex-col items-center text-gray-400 hover:text-emerald-800 transition-colors">
-                  <Search size={20} />
-                  <span className="text-[10px] font-bold mt-1">Search</span>
-                </Link>
-                <div className="flex flex-col items-center text-emerald-800 scale-105 font-bold">
-                  <Volume2 size={20} />
-                  <span className="text-[10px] font-bold mt-1">Audio</span>
-                </div>
-                <button onClick={() => setActiveView("main")} className="flex flex-col items-center text-gray-400 hover:text-emerald-800 transition-colors">
-                  <SlidersHorizontal size={20} />
-                  <span className="text-[10px] font-bold mt-1">Settings</span>
-                </button>
-              </div>
-            </div>
+            <PickerList
+              empty="No reciters match your search."
+              selected={reciterId}
+              onSelect={setReciter}
+              items={filteredReciters.map((r) => ({ id: r.id, label: r.name, detail: r.style }))}
+            />
           </div>
         )}
 
         {/* ================= VIEW: DEFAULT TRANSLATION ================= */}
         {activeView === "translation" && (
-          <div className="flex-1 bg-slate-50 p-6 flex flex-col gap-6">
-            
-            {/* Search Input Box */}
+          <div className="flex-1 px-4 py-5 flex flex-col gap-4">
             {showTranslationSearch && (
-              <div className="relative animate-fade-in">
-                <input
-                  type="text"
-                  placeholder="Search translations..."
-                  value={searchTranslationQuery}
-                  onChange={(e) => setSearchTranslationQuery(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/10 focus:border-emerald-800/40 transition-all placeholder:text-gray-400 shadow-sm"
-                />
-                <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              </div>
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search translations..."
+                value={searchTranslationQuery}
+                onChange={(e) => setSearchTranslationQuery(e.target.value)}
+                className="w-full px-4 py-3 bg-white rounded-lg shadow-sm text-sm outline-none focus:ring-2 focus:ring-primary/30"
+              />
             )}
-
-            <p className="text-sm text-gray-500 leading-normal">
-              Select your preferred translation for reading and search results. This will be applied globally across the library.
-            </p>
-
-            {/* Translation Options Cards List */}
-            <div className="space-y-3 overflow-y-auto max-h-[65vh] pb-10 custom-scrollbar pr-1">
-              {filteredTranslations.map((t) => {
-                const isSelected = translationId === t.id;
-                const initials = getInitials(t.name);
-                
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setTranslationId(t.id)}
-                    className={`w-full text-left p-4 rounded-2xl border bg-white flex items-center gap-4 transition-all focus:outline-none shadow-sm ${
-                      isSelected
-                        ? "border-emerald-800 bg-emerald-50/20 ring-2 ring-emerald-800/5"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    {/* Circular Badge with Initials */}
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border shadow-sm text-xs font-bold ${
-                      isSelected ? "bg-emerald-800 text-white border-emerald-800/20" : "bg-gray-100 text-emerald-800 border-gray-200"
-                    }`}>
-                      {initials}
-                    </div>
-
-                    <div className="flex-1">
-                      <h4 className={`font-bold text-sm leading-tight ${isSelected ? "text-emerald-950 font-extrabold" : "text-gray-900"}`}>
-                        {t.name}
-                      </h4>
-                      <p className="text-[11px] text-gray-400 mt-1 leading-normal">
-                        {t.author}
-                      </p>
-                    </div>
-
-                    {isSelected && (
-                      <div className="w-6 h-6 rounded-full bg-emerald-800 text-white flex items-center justify-center shadow-md shrink-0">
-                        <Check size={14} strokeWidth={3} />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-
-              {filteredTranslations.length === 0 && (
-                <p className="text-center text-sm text-gray-400 py-10">No translations match your search.</p>
-              )}
-            </div>
+            {([["English", false], ["Urdu", true]] as const).map(([title, urdu]) => (
+              <PickerList
+                key={title}
+                title={title}
+                selected={translationId}
+                onSelect={setTranslationId}
+                // 831 is Roman Urdu: Urdu, but written left-to-right.
+                items={filteredTranslations
+                  .filter((t) => (RTL_TRANSLATION_IDS.includes(t.id) || t.id === 831) === urdu)
+                  .map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
+              />
+            ))}
+            {filteredTranslations.length === 0 && (
+              <p className="text-center text-sm text-gray-400 py-10">No translations match your search.</p>
+            )}
           </div>
         )}
 
         {/* ================= VIEW: DEFAULT TAFSIR ================= */}
         {activeView === "tafsir" && (
-          <div className="flex-1 bg-slate-50 p-6 flex flex-col gap-6">
-
-            {/* Search Input Box */}
+          <div className="flex-1 px-4 py-5 flex flex-col gap-4">
             {showTafsirSearch && (
-              <div className="relative animate-fade-in">
-                <input
-                  type="text"
-                  placeholder="Search tafsirs..."
-                  value={searchTafsirQuery}
-                  onChange={(e) => setSearchTafsirQuery(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/10 focus:border-emerald-800/40 transition-all placeholder:text-gray-400 shadow-sm"
-                />
-                <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              </div>
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search tafsirs..."
+                value={searchTafsirQuery}
+                onChange={(e) => setSearchTafsirQuery(e.target.value)}
+                className="w-full px-4 py-3 bg-white rounded-lg shadow-sm text-sm outline-none focus:ring-2 focus:ring-primary/30"
+              />
             )}
-
-            <p className="text-sm text-gray-500 leading-normal">
-              Select your preferred tafsir (commentary). This is what opens by default when you tap the tafsir icon while reading.
-            </p>
-
-            {/* Tafsir Options Cards List */}
-            <div className="space-y-3 overflow-y-auto max-h-[65vh] pb-10 custom-scrollbar pr-1">
-              {filteredTafsirs.map((t) => {
-                const isSelected = tafsirId === t.id;
-                const initials = getInitials(t.name);
-
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setTafsir(t.id)}
-                    className={`w-full text-left p-4 rounded-2xl border bg-white flex items-center gap-4 transition-all focus:outline-none shadow-sm ${
-                      isSelected
-                        ? "border-emerald-800 bg-emerald-50/20 ring-2 ring-emerald-800/5"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    {/* Circular Badge with Initials */}
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border shadow-sm text-xs font-bold ${
-                      isSelected ? "bg-emerald-800 text-white border-emerald-800/20" : "bg-gray-100 text-emerald-800 border-gray-200"
-                    }`}>
-                      {initials}
-                    </div>
-
-                    <div className="flex-1">
-                      <h4 className={`font-bold text-sm leading-tight ${isSelected ? "text-emerald-950 font-extrabold" : "text-gray-900"}`}>
-                        {t.name}
-                      </h4>
-                      <p className="text-[11px] text-gray-400 mt-1 leading-normal">
-                        {t.author} &bull; <span className="capitalize">{t.language}</span>
-                      </p>
-                    </div>
-
-                    {isSelected && (
-                      <div className="w-6 h-6 rounded-full bg-emerald-800 text-white flex items-center justify-center shadow-md shrink-0">
-                        <Check size={14} strokeWidth={3} />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-
-              {filteredTafsirs.length === 0 && (
-                <p className="text-center text-sm text-gray-400 py-10">No tafsirs match your search.</p>
-              )}
-            </div>
+            {(["english", "urdu", "arabic"] as const).map((lang) => (
+              <PickerList
+                key={lang}
+                title={lang}
+                selected={tafsirId}
+                onSelect={setTafsir}
+                items={filteredTafsirs.filter((t) => t.language === lang).map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
+              />
+            ))}
+            {filteredTafsirs.length === 0 && (
+              <p className="text-center text-sm text-gray-400 py-10">No tafsirs match your search.</p>
+            )}
           </div>
         )}
 
@@ -862,7 +636,7 @@ export default function SettingsPage() {
               <div>
                 <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Offline Storage</span>
                 <p className="text-xl text-gray-900 mt-1">
-                  <span className="font-black text-emerald-800">{storageInfo.usedStr}</span>{" "}
+                  <span className="font-black text-primary">{storageInfo.usedStr}</span>{" "}
                   <span className="text-gray-400 font-medium text-sm">used</span>
                 </p>
                 <p className="text-xs text-gray-400 mt-0.5 font-medium">
@@ -879,13 +653,10 @@ export default function SettingsPage() {
                   placeholder="Search surah..."
                   value={searchDownloadQuery}
                   onChange={(e) => setSearchDownloadQuery(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/10 focus:border-emerald-800/40 transition-all placeholder:text-gray-400 shadow-sm"
+                  className="w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all placeholder:text-gray-400 shadow-sm"
                 />
                 <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               </div>
-              <button className="p-3.5 bg-white border border-gray-200 rounded-2xl text-gray-500 shadow-sm hover:bg-gray-50 active:scale-95 transition-all">
-                <SlidersHorizontal size={20} />
-              </button>
             </div>
 
             <div className="w-full">
@@ -915,7 +686,7 @@ export default function SettingsPage() {
                       {/* Play Button */}
                       <button
                         onClick={() => handlePlaySurah(row.surah)}
-                        className="p-2 text-gray-400 hover:text-emerald-800 hover:bg-emerald-50 rounded-full active:scale-95 transition-all"
+                        className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-full active:scale-95 transition-all"
                         aria-label={`Play Surah ${row.name}`}
                       >
                         <Play size={18} fill="currentColor" />

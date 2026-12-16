@@ -1,6 +1,6 @@
 "use client";
 
-import { useAudioContext } from "@/context/AudioContext";
+import { useAudioContext, RTL_TRANSLATION_IDS } from "@/context/AudioContext";
 import chapters from "../../public/data/chapters-tiny.json";
 import type { ChapterTiny } from "@/types/quran";
 
@@ -513,12 +513,12 @@ const MediaPlayer = memo(function MediaPlayer() {
           >
             <p 
               className={`text-gray-700 leading-relaxed text-center font-medium selection:bg-primary/20 transition-all duration-300
-                ${[158, 97, 234, 54, 151, 819].includes(translationId) 
+                ${RTL_TRANSLATION_IDS.includes(translationId) 
                   ? 'font-arabic text-xl border-t border-primary/5 pt-2' 
                   : 'text-sm'}`}
-              dir={[158, 97, 234, 54, 151, 819].includes(translationId) ? "rtl" : "ltr"}
+              dir={RTL_TRANSLATION_IDS.includes(translationId) ? "rtl" : "ltr"}
             >
-              {[158, 97, 234, 54, 151, 819].includes(translationId) ? translationText : `"${translationText}"`}
+              {RTL_TRANSLATION_IDS.includes(translationId) ? translationText : `"${translationText}"`}
             </p>
           </div>
         )}

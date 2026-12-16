@@ -160,7 +160,6 @@ export default function TafsirTranslationDownloads() {
 
   return (
     <section key={refreshKey} className="space-y-4">
-      <h2 className="font-bold text-gray-800 tracking-tight px-2">Offline Tafsir & Translations</h2>
 
       <div className="bg-white rounded-3xl p-2 shadow-sm border border-gray-100 space-y-1">
         <p className="px-3 pt-2 pb-1 text-[10px] font-bold text-muted uppercase tracking-widest">Tafsir</p>

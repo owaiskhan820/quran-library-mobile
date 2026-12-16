@@ -156,6 +156,9 @@ export function buildAyahAudioUrl(surah: number, ayah: number, reciterId: number
   }
 }
 
+// Arabic-script Urdu translations: rendered right-to-left. (831 is Roman Urdu.)
+export const RTL_TRANSLATION_IDS = [158, 97, 234, 54, 151, 819, 156];
+
 export const TRANSLATIONS: Translation[] = [
   // English
   { id: 20, name: "Sahih International", author: "Sahih International", slug: "en-sahih" },
